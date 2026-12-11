@@ -11,6 +11,16 @@ on:
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/workflows/delete_old_workflow_runs.yml"
       - ".github/workflows/genReleaseNote.sh"
+  pull_request:
+    paths-ignore:
+      - ".clang-format"
+      - ".gitignore"
+      - "*.md"
+      - "LICENSE"
+      - "src/version.h"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/workflows/delete_old_workflow_runs.yml"
+      - ".github/workflows/genReleaseNote.sh"
   workflow_dispatch:
     inputs:
       version:
@@ -39,6 +49,8 @@ jobs:
 
     name: ${{ matrix.name }}
     runs-on: windows-2025
+    # A branch of this repository builds on push already.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
 
     steps:
       - name: Checkout Repo
@@ -49,7 +61,7 @@ jobs:
       - name: Update version.h
         shell: bash
         run: |
-          if [ "${{ github.event_name }}" == "push" ]; then
+          if [ "${{ github.event_name }}" == "push" ] || [ "${{ github.event_name }}" == "pull_request" ]; then
             COMMIT_HASH=$(git rev-parse --short HEAD)
             VERSION="alpha-${COMMIT_HASH}"
             echo "VERSION=$VERSION" >> $GITHUB_ENV
