@@ -43,7 +43,7 @@ git submodule update --init
 .\build
 ```
 
-Add `x86`, `x64` or `arm64`, and `debug` or `release`.
+Add `x86`, `x64` or `arm64`, and `debug` or `release`. `.\build test` builds and runs the tests.
 
 ### License
 

@@ -121,7 +121,14 @@ else()
 endif()
 
 add_executable(setdll WIN32
-  src/setdll.cpp
+  src/ansi.cc
+  src/arch.cc
+  src/command_line.cc
+  src/console.cc
+  src/dialog.cc
+  src/imports.cc
+  src/inject.cc
+  src/main.cc
   src/setdll.rc
 )
 
@@ -158,7 +165,6 @@ target_link_libraries(setdll PRIVATE
   comdlg32
   detours
   shell32
-  shlwapi
 )
 
 target_link_options(setdll PRIVATE
@@ -180,3 +186,26 @@ set_property(
   TARGET detours setdll
   PROPERTY INTERPROCEDURAL_OPTIMIZATION_MINSIZEREL TRUE
 )
+
+# `build test` builds and runs the tests; other builds leave them out.
+set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+add_subdirectory(googletest EXCLUDE_FROM_ALL)
+# GoogleTest sets its own flags, which conflict with this project's.
+set_property(TARGET gtest gtest_main PROPERTY COMPILE_OPTIONS "")
+
+add_executable(setdll_tests EXCLUDE_FROM_ALL
+  src/ansi.cc
+  src/arch.cc
+  src/imports.cc
+  src/inject.cc
+  tests/command_line_test.cc
+  tests/inject_test.cc
+)
+target_include_directories(setdll_tests PRIVATE src)
+target_link_libraries(setdll_tests PRIVATE
+  detours
+  gtest_main
+)
+# They run it.
+add_dependencies(setdll_tests setdll)
