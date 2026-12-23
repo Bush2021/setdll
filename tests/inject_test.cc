@@ -65,10 +65,10 @@ class InjectTest : public testing::Test {
     setdll_dir_ = dir_ / L"setdll";
     program_ = dir_ / L"browser" / L"program.exe";
     fs::create_directories(program_.parent_path());
-    fs::create_directories(setdll_dir_);
+    fs::create_directories(setdll_dir_ / ArchName(kOwnArch));
     fs::copy_file(OwnPath(), program_);
     // Any DLL with ordinal #1 will do for Chrome++ Next.
-    fs::copy_file(SystemDll(L"lz32.dll"), PackedDll());
+    fs::copy_file(SystemDll(kChromePlusDll), PackedDll());
   }
 
   void TearDown() override {
@@ -76,7 +76,9 @@ class InjectTest : public testing::Test {
     fs::remove_all(dir_, error);
   }
 
-  fs::path PackedDll() const { return setdll_dir_ / ChromePlusDll(kOwnArch); }
+  fs::path PackedDll() const {
+    return setdll_dir_ / ArchName(kOwnArch) / kChromePlusDll;
+  }
 
   fs::path dir_;
   fs::path setdll_dir_;
@@ -84,12 +86,13 @@ class InjectTest : public testing::Test {
 };
 
 TEST_F(InjectTest, InjectedProgramStarts) {
-  const fs::path dll = SystemDll(L"lz32.dll");
-  ASSERT_EQ(Inject(program_, dll), DWORD{ERROR_SUCCESS});
+  ASSERT_EQ(Inject(program_, PackedDll()), DWORD{ERROR_SUCCESS});
 
   EXPECT_EQ(GetAddedDlls(program_), std::vector<std::string>{"lz32.dll"});
-  EXPECT_TRUE(IsInjected(program_, dll));
+  EXPECT_TRUE(IsInjected(program_, PackedDll()));
   EXPECT_EQ(RunProgram(program_), 0u);
+  const fs::path copy = program_.parent_path() / kChromePlusDll;
+  EXPECT_EQ(ReadAll(copy), ReadAll(PackedDll()));
 }
 
 TEST_F(InjectTest, RestoredProgramStarts) {
@@ -101,22 +104,6 @@ TEST_F(InjectTest, RestoredProgramStarts) {
   EXPECT_EQ(RunProgram(program_), 0u);
 }
 
-TEST_F(InjectTest, ReplacesTheDllAddedBefore) {
-  ASSERT_EQ(AddDll(program_, "lz32.dll"), DWORD{ERROR_SUCCESS});
-  EXPECT_FALSE(IsInjected(program_, PackedDll()));
-  ASSERT_EQ(Inject(program_, PackedDll()), DWORD{ERROR_SUCCESS});
-
-  EXPECT_TRUE(IsInjected(program_, PackedDll()));
-  EXPECT_FALSE(IsInjected(program_, L"lz32.dll"));
-}
-
-TEST_F(InjectTest, FindsTheDllBesideTheProgramFirst) {
-  EXPECT_EQ(FindChromePlus(setdll_dir_, program_, kOwnArch), PackedDll());
-  const fs::path beside = program_.parent_path() / ChromePlusDll(kOwnArch);
-  fs::copy_file(PackedDll(), beside);
-  EXPECT_EQ(FindChromePlus(setdll_dir_, program_, kOwnArch), beside);
-}
-
 TEST_F(InjectTest, KeepsThePreviousProgram) {
   const std::string original = ReadAll(program_);
   ASSERT_EQ(Inject(program_, PackedDll()), DWORD{ERROR_SUCCESS});
@@ -124,6 +111,26 @@ TEST_F(InjectTest, KeepsThePreviousProgram) {
   fs::path backup = program_;
   backup += L"~";
   EXPECT_EQ(ReadAll(backup), original);
+}
+
+TEST_F(InjectTest, ReplacesTheDllAddedBefore) {
+  ASSERT_EQ(AddDll(program_, "version-x64.dll"), DWORD{ERROR_SUCCESS});
+  EXPECT_FALSE(IsInjected(program_, PackedDll()));
+  ASSERT_EQ(Inject(program_, PackedDll()), DWORD{ERROR_SUCCESS});
+
+  EXPECT_EQ(GetAddedDlls(program_), std::vector<std::string>{"lz32.dll"});
+}
+
+TEST_F(InjectTest, UpdatesChromePlusButNoOtherDll) {
+  const fs::path old_chrome_plus = program_.parent_path() / kChromePlusDll;
+  std::ofstream(old_chrome_plus) << "old";
+  const fs::path own_dll = program_.parent_path() / L"winhttp.dll";
+  std::ofstream(own_dll) << "own";
+
+  ASSERT_EQ(Inject(program_, PackedDll()), DWORD{ERROR_SUCCESS});
+  EXPECT_EQ(ReadAll(old_chrome_plus), ReadAll(PackedDll()));
+  ASSERT_EQ(Inject(program_, SystemDll(L"winhttp.dll")), DWORD{ERROR_SUCCESS});
+  EXPECT_EQ(ReadAll(own_dll), "own");
 }
 
 TEST_F(InjectTest, LeavesOtherFilesAlone) {
@@ -134,6 +141,17 @@ TEST_F(InjectTest, LeavesOtherFilesAlone) {
   EXPECT_EQ(ReadAll(text), "text");
   EXPECT_FALSE(fs::exists(program_.parent_path() / L"text.exe#"));
   EXPECT_FALSE(fs::exists(program_.parent_path() / L"text.exe~"));
+}
+
+TEST_F(InjectTest, FindsThePackedDllFirst) {
+  const fs::path beside = program_.parent_path() / kChromePlusDll;
+  EXPECT_EQ(FindChromePlus(setdll_dir_, program_, kOwnArch), PackedDll());
+  fs::copy_file(PackedDll(), beside);
+  EXPECT_EQ(FindChromePlus(setdll_dir_, program_, kOwnArch), PackedDll());
+  fs::remove(PackedDll());
+  EXPECT_EQ(FindChromePlus(setdll_dir_, program_, kOwnArch), beside);
+  fs::remove(beside);
+  EXPECT_EQ(FindChromePlus(setdll_dir_, program_, kOwnArch), std::nullopt);
 }
 
 TEST(ExportsOrdinal1Test, ReadsTheExports) {

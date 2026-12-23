@@ -12,16 +12,34 @@
 #include "arch.h"
 #include "imports.h"
 
-std::wstring ChromePlusDll(Arch arch) {
-  return std::wstring(L"version-") + ArchName(arch) + L".dll";
+namespace {
+
+DWORD CopyBesideProgram(const std::filesystem::path& program,
+                        const std::filesystem::path& dll) {
+  const std::filesystem::path copy = program.parent_path() / dll.filename();
+  std::error_code error;
+  if (std::filesystem::equivalent(dll, copy, error)) {
+    return ERROR_SUCCESS;
+  }
+  // Any other DLL of that name may be the program's own.
+  const bool is_chrome_plus =
+      ::_wcsicmp(dll.filename().c_str(), kChromePlusDll) == 0;
+  if (::CopyFileW(dll.c_str(), copy.c_str(), !is_chrome_plus)) {
+    return ERROR_SUCCESS;
+  }
+  const DWORD copy_error = ::GetLastError();
+  return copy_error == ERROR_FILE_EXISTS ? ERROR_SUCCESS : copy_error;
 }
+
+}  // namespace
 
 std::optional<std::filesystem::path> FindChromePlus(
     const std::filesystem::path& setdll_dir,
     const std::filesystem::path& program,
     Arch arch) {
-  for (const std::filesystem::path& dir : {program.parent_path(), setdll_dir}) {
-    std::filesystem::path dll = dir / ChromePlusDll(arch);
+  for (const std::filesystem::path& dir :
+       {setdll_dir / ArchName(arch), program.parent_path()}) {
+    std::filesystem::path dll = dir / kChromePlusDll;
     std::error_code error;
     if (std::filesystem::exists(dll, error)) {
       return dll;
@@ -43,5 +61,8 @@ bool IsInjected(const std::filesystem::path& program,
 
 DWORD Inject(const std::filesystem::path& program,
              const std::filesystem::path& dll) {
-  return AddDll(program, ToAnsi(dll.filename().native()));
+  const DWORD error = CopyBesideProgram(program, dll);
+  return error == ERROR_SUCCESS
+             ? AddDll(program, ToAnsi(dll.filename().native()))
+             : error;
 }

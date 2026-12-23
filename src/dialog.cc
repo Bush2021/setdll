@@ -174,13 +174,14 @@ class InjectDialog {
     if (!arch_) {
       return L"Not a valid Windows executable.";
     }
+    const std::wstring arch = ArchName(*arch_);
     if (arch_ != kOwnArch) {
-      return std::wstring(L"Use setdll-") + ArchName(*arch_) +
-             L".exe for this file.";
+      return L"Use setdll-" + arch + L".exe for this file.";
     }
     if (dll_.empty()) {
-      return ChromePlusDll(*arch_) +
-             L" not found. Place it next to the target, or click Change...";
+      return arch + L"\\" + kChromePlusDll +
+             L" is missing. Extract all files of setdll.7z, or click "
+             L"Change...";
     }
     return injected_ ? L"Already injected. Click Restore to remove."
                      : L"Not yet injected.";

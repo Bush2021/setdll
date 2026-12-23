@@ -5,15 +5,15 @@
 
 #include <filesystem>
 #include <optional>
-#include <string>
 
 #include "arch.h"
 
-// The name Chrome++ Next for `arch` comes under.
-std::wstring ChromePlusDll(Arch arch);
+// Chrome++ Next goes by the name of a DLL in System32 that browsers don't use:
+// their sandboxed processes can't load it and take Windows' DLL instead.
+inline constexpr wchar_t kChromePlusDll[] = L"lz32.dll";
 
-// Returns the Chrome++ Next to add to `program`: the one beside it, or else the
-// one that came with the setdll in `setdll_dir`.
+// Returns the Chrome++ Next to add to `program`: the one for `arch` that came
+// with the setdll in `setdll_dir`, or else the one beside `program`.
 std::optional<std::filesystem::path> FindChromePlus(
     const std::filesystem::path& setdll_dir,
     const std::filesystem::path& program,
@@ -23,7 +23,7 @@ std::optional<std::filesystem::path> FindChromePlus(
 bool IsInjected(const std::filesystem::path& program,
                 const std::filesystem::path& dll);
 
-// Adds `dll` by its file name. Returns a Windows error code.
+// Copies `dll` beside `program` and adds it. Returns a Windows error code.
 DWORD Inject(const std::filesystem::path& program,
              const std::filesystem::path& dll);
 

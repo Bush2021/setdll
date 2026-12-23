@@ -5,10 +5,14 @@ A utility tool for DLL injection into Windows executables, based on Microsoft De
 ### Quick start (GUI)
 
 1. Extract all files from [setdll.7z](https://github.com/Bush2021/chrome_plus/releases/latest) to the directory where the browser executable is located.
-2. Drag the browser executable (e.g., `msedge.exe`) onto `setdll.exe`, or double-click `setdll.exe` and pick the target with **Browse...**.
-3. The dialog auto-detects the target's architecture, looks for `version-<arch>.dll` next to the target, and offers **Inject** or **Restore**. Click — done.
+2. Drag the browser executable (e.g., `msedge.exe`) onto the `setdll-<arch>.exe` of the same architecture, or double-click `setdll-<arch>.exe` and pick the target with **Browse...**.
+3. Click **Inject**. Chrome++ Next is copied from the `<arch>` folder to `lz32.dll` next to the browser, and loads with it from then on. **Restore** undoes this.
 
-The auto-detected DLL name (`version-<arch>.dll`) is the chrome_plus default. If you want to inject a different DLL, click **Change...** on the DLL row to pick any `.dll` instead. For scripted or batch use, see the command line below.
+If you injected `version-<arch>.dll` with an older setdll, inject again: newer versions of Chrome++ Next only work in other browsers as `lz32.dll`.
+
+A browser update replaces its executable, so inject again after each one.
+
+To inject a different DLL, click **Change...** on the DLL row. For scripted or batch use, see the command line below.
 
 ### Command line
 
@@ -17,7 +21,7 @@ setdll [options] binary_files
 ```
 
 Options:
-* `/d:file.dll` — inject the specified DLL (basename or full path both work)
+* `/d:file.dll` — inject the specified DLL. A name is looked up next to the target, where you copy the DLL yourself. For Chrome++ Next, use `/d:lz32.dll`.
 * `/r` — remove all injected DLLs from the target
 * `/t:file.exe` — print PE architecture information; exits 0 on success, 1 if the file is not a recognized PE
 * `/?` — help
@@ -26,13 +30,12 @@ Examples:
 
 ```
 setdll /d:mymod-x64.dll target.exe
+setdll /d:lz32.dll msedge.exe
 setdll /r target.exe
 setdll /t:target.exe
 ```
 
-`setdll.exe` is a Windows-subsystem binary; CLI output attaches to the parent console (`cmd.exe`, PowerShell, etc.).
-
-> **v3 breaking change**: `/t:` now exits `0` on success and `1` on failure. Previous versions returned the PE machine word as the exit code (`332` / `34404` / `43620`); scripts that branched on `%errorlevel%` to dispatch on architecture need to parse stdout instead. Other CLI options are unchanged.
+The exit code is 0 on success, 1 when a file could not be changed or the arguments are wrong, and 2 when the DLL can't be injected.
 
 ### Build
 
