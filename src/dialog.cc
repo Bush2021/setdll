@@ -164,7 +164,7 @@ class InjectDialog {
     SetText(IDC_TEXT_DLL, dll_.empty() ? L"(none)" : dll_.native());
 
     injected_ = !dll_.empty() && IsInjected(program_, dll_);
-    const bool can_change = arch_ && !dll_.empty();
+    const bool can_change = arch_ == kOwnArch && !dll_.empty();
     ::EnableWindow(::GetDlgItem(window_, IDC_PRIMARY), can_change);
     SetText(IDC_PRIMARY, injected_ ? L"Restore" : L"Inject");
     SetText(IDC_TEXT_STATUS, DescribeState());
@@ -173,6 +173,10 @@ class InjectDialog {
   std::wstring DescribeState() const {
     if (!arch_) {
       return L"Not a valid Windows executable.";
+    }
+    if (arch_ != kOwnArch) {
+      return std::wstring(L"Use setdll-") + ArchName(*arch_) +
+             L".exe for this file.";
     }
     if (dll_.empty()) {
       return ChromePlusDll(*arch_) +

@@ -125,8 +125,14 @@ DWORD Replace(const std::filesystem::path& program,
 DWORD ChangeAddedDlls(const std::filesystem::path& program, const char* dll) {
   std::filesystem::path copy = program;
   copy += L"#";
-  const DWORD error = WriteChanged(program, copy, dll);
-  return error == ERROR_SUCCESS ? Replace(program, copy) : error;
+  DWORD error = WriteChanged(program, copy, dll);
+  if (error == ERROR_SUCCESS) {
+    error = Replace(program, copy);
+  }
+  if (error != ERROR_SUCCESS) {
+    ::DeleteFileW(copy.c_str());
+  }
+  return error;
 }
 
 }  // namespace

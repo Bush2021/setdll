@@ -132,6 +132,7 @@ TEST_F(InjectTest, LeavesOtherFilesAlone) {
 
   EXPECT_NE(AddDll(text, "lz32.dll"), DWORD{ERROR_SUCCESS});
   EXPECT_EQ(ReadAll(text), "text");
+  EXPECT_FALSE(fs::exists(program_.parent_path() / L"text.exe#"));
   EXPECT_FALSE(fs::exists(program_.parent_path() / L"text.exe~"));
 }
 

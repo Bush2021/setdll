@@ -1,6 +1,7 @@
 #include <windows.h>
 
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "gtest/gtest.h"
@@ -80,6 +81,14 @@ TEST(CommandLineTest, AddsAndRemoves) {
   EXPECT_NE(fs::file_size(program), fs::file_size(OwnPath()));
   EXPECT_EQ(RunSetdll(L"/r " + quoted).exit_code, 0u);
   RemoveWithBackup(program);
+}
+
+TEST(CommandLineTest, ReportsProgramsItCannotChange) {
+  const fs::path text = CopyOwnProgram(L"text.exe");
+  std::ofstream(text) << "text";
+
+  EXPECT_EQ(RunSetdll(L"/r \"" + text.native() + L"\"").exit_code, 1u);
+  RemoveWithBackup(text);
 }
 
 }  // namespace

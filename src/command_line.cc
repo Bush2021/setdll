@@ -109,6 +109,7 @@ int RunCommandLine(std::span<const wchar_t* const> args) {
     return 2;
   }
 
+  int exit_code = 0;
   for (const wchar_t* arg : args) {
     if (IsOption(arg)) {
       continue;
@@ -120,7 +121,8 @@ int RunCommandLine(std::span<const wchar_t* const> args) {
     } else {
       PrintLine(L"  " + std::wstring(arg) + L": failed with error " +
                 std::to_wstring(error));
+      exit_code = 1;
     }
   }
-  return 0;
+  return exit_code;
 }
