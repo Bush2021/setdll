@@ -9,6 +9,10 @@
 namespace {
 
 HANDLE OpenOutput() {
+  const HANDLE output = ::GetStdHandle(STD_OUTPUT_HANDLE);
+  if (::GetFileType(output) != FILE_TYPE_UNKNOWN) {
+    return output;
+  }
   ::AttachConsole(ATTACH_PARENT_PROCESS);
   return ::CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE,
                        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,

@@ -73,6 +73,13 @@ void RemoveWithBackup(const fs::path& program) {
   fs::remove(backup, error);
 }
 
+TEST(CommandLineTest, WritesTheArchitectureToAPipe) {
+  const Result result = RunSetdll(L"\"/t:" + OwnPath().native() + L"\"");
+
+  EXPECT_EQ(result.exit_code, 0u);
+  EXPECT_TRUE(result.output.starts_with("PE32")) << result.output;
+}
+
 TEST(CommandLineTest, AddsAndRemoves) {
   const fs::path program = CopyOwnProgram(L"program.exe");
   const std::wstring quoted = L"\"" + program.native() + L"\"";
@@ -87,8 +94,17 @@ TEST(CommandLineTest, ReportsProgramsItCannotChange) {
   const fs::path text = CopyOwnProgram(L"text.exe");
   std::ofstream(text) << "text";
 
-  EXPECT_EQ(RunSetdll(L"/r \"" + text.native() + L"\"").exit_code, 1u);
+  const Result result = RunSetdll(L"/r \"" + text.native() + L"\"");
+  EXPECT_EQ(result.exit_code, 1u);
+  EXPECT_NE(result.output.find("failed"), std::string::npos) << result.output;
   RemoveWithBackup(text);
+}
+
+TEST(CommandLineTest, ExplainsBadArguments) {
+  const Result result = RunSetdll(L"/x");
+
+  EXPECT_EQ(result.exit_code, 1u);
+  EXPECT_NE(result.output.find("Usage:"), std::string::npos) << result.output;
 }
 
 }  // namespace

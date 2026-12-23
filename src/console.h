@@ -3,8 +3,8 @@
 
 #include <string>
 
-// Writes a line to the console setdll was started from. Windows doesn't give a
-// program with windows one.
+// Writes a line to standard output, or to the console setdll was started from:
+// Windows gives a program with windows neither.
 void PrintLine(std::wstring line);
 
 #endif  // SETDLL_SRC_CONSOLE_H_
