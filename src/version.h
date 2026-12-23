@@ -1,18 +1,30 @@
-#ifndef VERSION_H_
-#define VERSION_H_
+#ifndef SETDLL_SRC_VERSION_H_
+#define SETDLL_SRC_VERSION_H_
 
+#ifndef RELEASE_VER_MAIN
 #define RELEASE_VER_MAIN 3
+#endif
+
+#ifndef RELEASE_VER_SUB
 #define RELEASE_VER_SUB 0
+#endif
+
+#ifndef RELEASE_VER_FIX
 #define RELEASE_VER_FIX 0
+#endif
+
+#ifndef RELEASE_VER_PRE_SUFFIX
 #define RELEASE_VER_PRE_SUFFIX ""
+#endif
 
 #define TOSTRING2(arg) #arg
 #define TOSTRING(arg) TOSTRING2(arg)
 
-#define RELEASE_VER_STR      \
-  TOSTRING(RELEASE_VER_MAIN) \
-  "." TOSTRING(RELEASE_VER_SUB) \
-  "." TOSTRING(RELEASE_VER_FIX) \
-  RELEASE_VER_PRE_SUFFIX
+#ifndef RELEASE_VER_STR
+#define RELEASE_VER_STR                                       \
+  TOSTRING(RELEASE_VER_MAIN)                                  \
+  "." TOSTRING(RELEASE_VER_SUB) "." TOSTRING(RELEASE_VER_FIX) \
+      RELEASE_VER_PRE_SUFFIX
+#endif
 
-#endif  // VERSION_H_
+#endif  // SETDLL_SRC_VERSION_H_

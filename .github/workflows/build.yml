@@ -38,6 +38,7 @@ on:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - name: build_x86
@@ -49,46 +50,27 @@ jobs:
 
     name: ${{ matrix.name }}
     runs-on: windows-2025
+    timeout-minutes: 20
     # A branch of this repository builds on push already.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
 
     steps:
       - name: Checkout Repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           submodules: 'true'
 
-      - name: Update version.h
+      - name: Set Version
         shell: bash
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          if [ "${{ github.event_name }}" == "push" ] || [ "${{ github.event_name }}" == "pull_request" ]; then
-            COMMIT_HASH=$(git rev-parse --short HEAD)
-            VERSION="alpha-${COMMIT_HASH}"
-            echo "VERSION=$VERSION" >> $GITHUB_ENV
-            sed -i '/#define RELEASE_VER_STR/,/RELEASE_VER_PRE_SUFFIX/c\#define RELEASE_VER_STR "'"$VERSION"'"' src/version.h
-          elif [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
-            INPUT_VERSION="${{ github.event.inputs.version }}"
-            if [ -n "$INPUT_VERSION" ]; then
-              VERSION="$INPUT_VERSION"
-              if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
-                echo "::error::Invalid version '$VERSION'. Expected SemVer like 1.2.3 or 1.2.3-alpha.1" >&2
-                exit 1
-              fi
-              echo "VERSION=$VERSION" >> $GITHUB_ENV
-              CORE="${VERSION%%-*}"
-              PRE="${VERSION#*-}"
-              if [ "$PRE" = "$VERSION" ]; then PRE_SUFFIX=""; else PRE_SUFFIX="-$PRE"; fi
-              IFS='.' read -r MAJOR MINOR PATCH <<< "$CORE"
-              sed -i 's/#define RELEASE_VER_MAIN .*/#define RELEASE_VER_MAIN '"$MAJOR"'/' src/version.h
-              sed -i 's/#define RELEASE_VER_SUB .*/#define RELEASE_VER_SUB '"$MINOR"'/' src/version.h
-              sed -i 's/#define RELEASE_VER_FIX .*/#define RELEASE_VER_FIX '"$PATCH"'/' src/version.h
-              sed -i 's|#define RELEASE_VER_PRE_SUFFIX .*|#define RELEASE_VER_PRE_SUFFIX "'"$PRE_SUFFIX"'"|' src/version.h
-            else
-              COMMIT_HASH=$(git rev-parse --short HEAD)
-              VERSION="manual-${COMMIT_HASH}"
-              echo "VERSION=$VERSION" >> $GITHUB_ENV
-            fi
+          if [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
+          else
+            VERSION="alpha-${GITHUB_SHA:0:7}"
           fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Set Build Mode
         shell: bash
@@ -102,49 +84,18 @@ jobs:
           echo "Using BUILD_MODE=$BUILD_MODE"
 
       - name: Install Latest LLVM
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # LLVM attaches Windows packages after publishing a release, so use
-          # the newest release that already has one.
-          PACKAGE_SUFFIX="-x86_64-pc-windows-msvc.tar.zst"
-          LLVM_TAG=$(gh api repos/llvm/llvm-project/releases --jq "[.[] | select(.prerelease | not) | select(any(.assets[].name; endswith(\"$PACKAGE_SUFFIX\")))][0].tag_name")
-          echo "Using LLVM_TAG=$LLVM_TAG"
-          LLVM_DIR="$(cygpath -u "$RUNNER_TEMP")/llvm"
-          gh release download "$LLVM_TAG" --repo llvm/llvm-project --pattern "clang+llvm-*$PACKAGE_SUFFIX" --output "$LLVM_DIR.tar.zst"
-          mkdir "$LLVM_DIR"
-          zstd -dc --long=30 "$LLVM_DIR.tar.zst" | tar -xf - -C "$LLVM_DIR" --strip-components=1
-          cygpath -w "$LLVM_DIR/bin" >> "$GITHUB_PATH"
-
-      - name: Set CLANG_BIN
-        shell: bash
-        run: |
-          CLANG_BIN=$(dirname "$(where clang-cl | head -n 1)")
-          echo "CLANG_BIN=$CLANG_BIN" >> $GITHUB_ENV
-
-      - name: Setup Xmake
-        uses: xmake-io/github-action-setup-xmake@v1
-        with:
-          xmake-version: '3.0.5'
-
-      - name: Configure Xmake
-        run: xmake f -m ${{ env.BUILD_MODE }} -a ${{ matrix.arch }} --toolchain=clang-cl --bin="${{ env.CLANG_BIN }}" --yes
+        uses: ./.github/actions/install-llvm
 
       - name: Build SetDll
-        shell: bash
-        run: |
-          if [ "${{ env.BUILD_MODE }}" == "debug" ]; then
-            xmake -vD
-          else
-            xmake
-          fi
+        env:
+          BUILD_ARCH: ${{ matrix.arch }}
+        run: .\build.cmd $env:BUILD_ARCH $env:BUILD_MODE "version=$env:VERSION"
 
       - name: Upload Build Artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: setdll-${{ matrix.arch }}${{ env.BUILD_MODE == 'debug' && '-debug' || '' }}-${{ env.VERSION }}
-          path: build/${{ env.BUILD_MODE }}/*
+          path: out/${{ matrix.arch }}/${{ env.BUILD_MODE }}/*
 
   create_pr:
     needs: build
@@ -153,12 +104,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Git Configurations
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "Bush2021"
+          git config user.email "79072750+Bush2021@users.noreply.github.com"
           git checkout -b release
 
       - name: Update version.h

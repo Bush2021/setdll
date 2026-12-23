@@ -14,25 +14,55 @@ on:
 
 jobs:
   release:
-    runs-on: ubuntu-slim
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        startsWith(
+          github.event.head_commit.message,
+          'build(release): bump version to '
+        ) &&
+        contains(github.event.head_commit.message, 'Build-Run-Id:')
+      )
+    runs-on: ubuntu-latest
     permissions:
       id-token: write
       attestations: write
       artifact-metadata: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
 
       - name: Get Version from version.h
         run: |
-          MAJOR=$(grep '#define RELEASE_VER_MAIN' src/version.h | awk '{print $3}')
-          MINOR=$(grep '#define RELEASE_VER_SUB' src/version.h | awk '{print $3}')
-          PATCH=$(grep '#define RELEASE_VER_FIX' src/version.h | awk '{print $3}')
-          PRE_SUFFIX=$(grep '#define RELEASE_VER_PRE_SUFFIX' src/version.h | awk '{print $3}' | tr -d '"')
+          set -euo pipefail
+          get_define() {
+            awk -v name="$1" '
+              $1 == "#define" && $2 == name {
+                value = $3
+                gsub(/"/, "", value)
+                print value
+                found = 1
+                exit
+              }
+              END {
+                if (!found) {
+                  exit 1
+                }
+              }
+            ' src/version.h
+          }
+          MAJOR=$(get_define RELEASE_VER_MAIN)
+          MINOR=$(get_define RELEASE_VER_SUB)
+          PATCH=$(get_define RELEASE_VER_FIX)
+          PRE_SUFFIX=$(get_define RELEASE_VER_PRE_SUFFIX)
           VERSION="$MAJOR.$MINOR.$PATCH$PRE_SUFFIX"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
+            echo "Invalid version '$VERSION' in src/version.h." >&2
+            exit 1
+          fi
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           if [ -n "$PRE_SUFFIX" ]; then
             echo "IS_PRERELEASE=true" >> $GITHUB_ENV
@@ -76,39 +106,33 @@ jobs:
           echo "run_id=$RUN_ID" >> $GITHUB_OUTPUT
 
       - name: Download Build Artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: build_artifacts
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ steps.workflow.outputs.run_id }}
 
-      - name: Prepare Release Files
-        run: |
-          for arch in x86 x64 arm64; do
-            mv build_artifacts/setdll-$arch-${{ env.VERSION }}/setdll.exe build_artifacts/setdll-$arch.exe
-            rm -rf build_artifacts/setdll-$arch-${{ env.VERSION }}
-          done
-          cp README.md build_artifacts/
-
       - name: Create Archive
         run: |
-          cd build_artifacts
+          mkdir package
+          for arch in x86 x64 arm64; do
+            cp build_artifacts/setdll-$arch-${{ env.VERSION }}/setdll.exe package/setdll-$arch.exe
+          done
+          cp README.md package/
+          cd package
           7z a -mx=9 -ms=on -m0=lzma2 -mmt=on ../setdll-${{ env.VERSION }}.7z *
-          cd ..
 
       - name: Attest Release Packages
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest@v4
         with:
-          subject-path: |
-            setdll-${{ env.VERSION }}.7z
+          subject-path: setdll-${{ env.VERSION }}.7z
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2.5.0
+        uses: softprops/action-gh-release@v3.0.3
         with:
+          token: ${{ secrets.TOKEN }}
           files: setdll-${{ env.VERSION }}.7z
           body_path: release.md
           tag_name: ${{ env.VERSION }}
           name: ${{ env.VERSION }}
           prerelease: ${{ env.IS_PRERELEASE }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.TOKEN }}

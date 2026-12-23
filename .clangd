@@ -1,0 +1,18 @@
+CompileFlags:
+  Add:
+    - -std=c++23
+
+Diagnostics:
+  Suppress:
+    - unused-includes
+    - missing-includes
+  UnusedIncludes: None
+
+Index:
+  Background: Build
+
+---
+If:
+  PathMatch: [detours/.*]
+Diagnostics:
+  Suppress: "*"

@@ -34,6 +34,17 @@ setdll /t:target.exe
 
 > **v3 breaking change**: `/t:` now exits `0` on success and `1` on failure. Previous versions returned the PE machine word as the exit code (`332` / `34404` / `43620`); scripts that branched on `%errorlevel%` to dispatch on architecture need to parse stdout instead. Other CLI options are unchanged.
 
+### Build
+
+Install Visual Studio with the C++ workload and LLVM, then:
+
+```powershell
+git submodule update --init
+.\build
+```
+
+Add `x86`, `x64` or `arm64`, and `debug` or `release`.
+
 ### License
 
 This project is licensed under GPL-3.0. 
