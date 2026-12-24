@@ -1,18 +1,16 @@
 ## Set DLL for [chrome_plus](https://github.com/Bush2021/chrome_plus)
 
-A utility tool for DLL injection into Windows executables, based on Microsoft Detours.
+Adds Chrome++ Next, or another DLL, to a Windows program that doesn't load it on its own.
 
-### Quick start (GUI)
+### Quick start
 
-1. Extract all files from [setdll.7z](https://github.com/Bush2021/chrome_plus/releases/latest) to the directory where the browser executable is located.
-2. Drag the browser executable (e.g., `msedge.exe`) onto the `setdll-<arch>.exe` of the same architecture, or double-click `setdll-<arch>.exe` and pick the target with **Browse...**.
-3. Click **Inject**. Chrome++ Next is copied from the `<arch>` folder to `lz32.dll` next to the browser, and loads with it from then on. **Restore** undoes this.
+1. Extract all files from [setdll.7z](https://github.com/Bush2021/chrome_plus/releases/latest) to the folder of the browser's executable.
+2. Open `setdll.exe`. If it doesn't show the browser, drop the browser's executable or shortcut on the window.
+3. Click **Add Chrome++**. **Remove Chrome++** undoes this.
 
-If you injected `version-<arch>.dll` with an older setdll, inject again: newer versions of Chrome++ Next only work in other browsers as `lz32.dll`.
+If you injected `version-<arch>.dll` with an older setdll, add Chrome++ again: newer versions of Chrome++ Next only work in other browsers as `lz32.dll`.
 
-A browser update replaces its executable, so inject again after each one.
-
-To inject a different DLL, click **Change...** on the DLL row. For scripted or batch use, see the command line below.
+A browser update replaces its executable, so add Chrome++ again after each one.
 
 ### Command line
 
@@ -21,16 +19,17 @@ setdll [options] binary_files
 ```
 
 Options:
-* `/d:file.dll` — inject the specified DLL. A name is looked up next to the target, where you copy the DLL yourself. For Chrome++ Next, use `/d:lz32.dll`.
-* `/r` — remove all injected DLLs from the target
+* `/a` — add Chrome++ Next, as the window does
+* `/d:file.dll` — inject the specified DLL. A name is looked up next to the target, where you copy the DLL yourself.
+* `/r` — remove the injected DLL from the target
 * `/t:file.exe` — print PE architecture information; exits 0 on success, 1 if the file is not a recognized PE
 * `/?` — help
 
 Examples:
 
 ```
-setdll /d:mymod-x64.dll target.exe
-setdll /d:lz32.dll msedge.exe
+setdll /a msedge.exe
+setdll /d:mymod.dll target.exe
 setdll /r target.exe
 setdll /t:target.exe
 ```
@@ -46,7 +45,7 @@ git submodule update --init
 .\build
 ```
 
-Add `x86`, `x64` or `arm64`, and `debug` or `release`. `.\build test` builds and runs the tests.
+Add `debug` for a debug build. `.\build test` builds and runs the tests.
 
 ### License
 
@@ -55,4 +54,3 @@ Original project under MIT license.
 
 ### References:
 - Original project: https://github.com/adonais/setdll
-- Microsoft Detours: https://github.com/microsoft/Detours

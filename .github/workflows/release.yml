@@ -115,10 +115,8 @@ jobs:
       - name: Create Archive
         run: |
           mkdir package
-          for arch in x86 x64 arm64; do
-            cp build_artifacts/setdll-$arch-${{ env.VERSION }}/setdll.exe package/setdll-$arch.exe
-          done
-          cp README.md package/
+          cp build_artifacts/setdll-${{ env.VERSION }}/setdll.exe README.md package/
+          cp LICENSE package/LICENSE.txt
           cd package
           7z a -mx=9 -ms=on -m0=lzma2 -mmt=on ../setdll-${{ env.VERSION }}.7z *
 

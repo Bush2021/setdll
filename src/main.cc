@@ -3,12 +3,26 @@
 #include <shellapi.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <span>
+#include <system_error>
 
 #include "command_line.h"
-#include "dialog.h"
+#include "inject.h"
+#include "window.h"
 
-int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int) {
+namespace {
+
+// Users put setdll beside Edge, the browser it is for.
+std::filesystem::path FindEdge() {
+  std::filesystem::path edge = GetSetdllDir() / L"msedge.exe";
+  std::error_code error;
+  return std::filesystem::exists(edge, error) ? edge : std::filesystem::path();
+}
+
+}  // namespace
+
+int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int show) {
   int count = 0;
   wchar_t** arguments = ::CommandLineToArgvW(::GetCommandLineW(), &count);
   if (!arguments) {
@@ -18,5 +32,6 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int) {
   if (std::ranges::any_of(args, IsOption)) {
     return RunCommandLine(args);
   }
-  return ShowInjectDialog(instance, args.empty() ? nullptr : args.front());
+  RunWindow(instance, args.empty() ? FindEdge() : args.front(), show);
+  return 0;
 }

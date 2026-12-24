@@ -10,9 +10,3 @@ Diagnostics:
 
 Index:
   Background: Build
-
----
-If:
-  PathMatch: [detours/.*]
-Diagnostics:
-  Suppress: "*"

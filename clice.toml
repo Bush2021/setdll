@@ -4,13 +4,7 @@
 [diagnostics]
 slow_clang_tidy_checks = false
 
-# Vendored submodule: no lint or format.
-[[rules]]
-patterns = ["detours/**"]
-lint = false
-format = false
-
 # The Ninja build's database. clice only looks one level below the root,
 # so name it instead of relying on the copy at the root.
 [[rules]]
-compile_commands = ["build/ninja-x64"]
+compile_commands = ["build/ninja"]

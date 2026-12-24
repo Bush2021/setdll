@@ -20,23 +20,16 @@ if(NOT MSVC)
   )
 endif()
 
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+  message(
+    FATAL_ERROR
+    "setdll builds as a 32-bit program, which every Windows runs."
+  )
+endif()
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-
-if(CMAKE_VS_PLATFORM_NAME)
-  string(TOLOWER "${CMAKE_VS_PLATFORM_NAME}" SETDLL_ARCH)
-  if(SETDLL_ARCH STREQUAL "win32")
-    set(SETDLL_ARCH x86)
-  endif()
-else()
-  set(SETDLL_ARCH "" CACHE STRING "Target architecture")
-  set_property(CACHE SETDLL_ARCH PROPERTY STRINGS x86 x64 arm64)
-endif()
-
-if(NOT SETDLL_ARCH MATCHES "^(x86|x64|arm64)$")
-  message(FATAL_ERROR "SETDLL_ARCH must be x86, x64, or arm64.")
-endif()
 
 set(
   SETDLL_BUILD_VERSION
@@ -95,41 +88,18 @@ add_compile_options(
   $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release,RelWithDebInfo,MinSizeRel>>:/EHs-c->
 )
 
-add_library(detours STATIC
-  detours/src/detours.cpp
-  detours/src/disasm.cpp
-  detours/src/image.cpp
-  detours/src/modules.cpp
-)
-
-target_include_directories(detours PUBLIC detours/src)
-target_compile_options(detours PRIVATE
-  $<$<COMPILE_LANG_AND_ID:CXX,Clang>:-Wno-unknown-pragmas>
-  $<$<COMPILE_LANG_AND_ID:CXX,Clang>:-Wno-reorder-ctor>
-  $<$<COMPILE_LANG_AND_ID:CXX,Clang>:-Wno-unused-local-typedef>
-)
-
-if(SETDLL_ARCH STREQUAL "x86")
-  target_compile_definitions(detours PRIVATE _X86_)
-  target_sources(detours PRIVATE detours/src/disolx86.cpp)
-elseif(SETDLL_ARCH STREQUAL "x64")
-  target_compile_definitions(detours PRIVATE _AMD64_)
-  target_sources(detours PRIVATE detours/src/disolx64.cpp)
-else()
-  target_compile_definitions(detours PRIVATE _ARM64_)
-  target_sources(detours PRIVATE detours/src/disolarm64.cpp)
-endif()
-
 add_executable(setdll WIN32
   src/ansi.cc
-  src/arch.cc
   src/command_line.cc
   src/console.cc
-  src/dialog.cc
-  src/imports.cc
   src/inject.cc
   src/main.cc
+  src/painter.cc
+  src/pe_file.cc
   src/setdll.rc
+  src/strings.cc
+  src/theme.cc
+  src/window.cc
 )
 
 if(SETDLL_EFFECTIVE_BUILD_VERSION)
@@ -162,9 +132,15 @@ endif()
 
 target_link_libraries(setdll PRIVATE
   comctl32
-  comdlg32
-  detours
+  d2d1
+  dwmapi
+  dwrite
+  ole32
+  runtimeobject
   shell32
+  uxtheme
+  version
+  windowscodecs
 )
 
 target_link_options(setdll PRIVATE
@@ -183,7 +159,7 @@ target_link_options(setdll PRIVATE
 )
 
 set_property(
-  TARGET detours setdll
+  TARGET setdll
   PROPERTY INTERPROCEDURAL_OPTIMIZATION_MINSIZEREL TRUE
 )
 
@@ -196,16 +172,15 @@ set_property(TARGET gtest gtest_main PROPERTY COMPILE_OPTIONS "")
 
 add_executable(setdll_tests EXCLUDE_FROM_ALL
   src/ansi.cc
-  src/arch.cc
-  src/imports.cc
   src/inject.cc
+  src/pe_file.cc
   tests/command_line_test.cc
   tests/inject_test.cc
+  tests/pe_file_test.cc
+  tests/test_files.cc
+  tests/window_test.cc
 )
 target_include_directories(setdll_tests PRIVATE src)
-target_link_libraries(setdll_tests PRIVATE
-  detours
-  gtest_main
-)
+target_link_libraries(setdll_tests PRIVATE gtest_main)
 # They run it.
 add_dependencies(setdll_tests setdll)

@@ -2,17 +2,18 @@
 
 #include <windows.h>
 
+#include <expected>
 #include <filesystem>
-#include <optional>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
 
 #include "ansi.h"
-#include "arch.h"
 #include "console.h"
-#include "imports.h"
+#include "inject.h"
+#include "pe_file.h"
 
 namespace {
 
@@ -21,6 +22,7 @@ int PrintUsage() {
       L"Usage:\r\n"
       L"    setdll [options] binary_files\r\n"
       L"Options:\r\n"
+      L"    /a           : Add Chrome++ Next to target binaries\r\n"
       L"    /d:file.dll  : Inject specified DLL into target binaries\r\n"
       L"    /r           : Remove extra DLLs from binaries\r\n"
       L"    /t:file.exe  : Show PE file architecture information\r\n"
@@ -29,12 +31,12 @@ int PrintUsage() {
 }
 
 int PrintArch(const std::filesystem::path& program) {
-  const std::optional<Arch> arch = ReadArch(program);
-  if (!arch) {
+  const std::expected<PeFile, DWORD> file = PeFile::Read(program);
+  if (!file) {
     PrintLine(L"Unknown PE format or not a valid PE file");
     return 1;
   }
-  switch (*arch) {
+  switch (file->arch()) {
     case Arch::kX86:
       PrintLine(L"PE32 executable (i386), for MS Windows");
       break;
@@ -58,6 +60,16 @@ std::filesystem::path GetImportName(std::wstring_view dll) {
   return std::filesystem::absolute(dll, error);
 }
 
+// Looks a bare name up in the current folder, Windows' folders and the path.
+bool ExportsOrdinal1(const std::filesystem::path& dll) {
+  wchar_t path[MAX_PATH];
+  if (!::SearchPathW(nullptr, dll.c_str(), nullptr, MAX_PATH, path, nullptr)) {
+    return false;
+  }
+  const std::expected<PeFile, DWORD> file = PeFile::Read(path);
+  return file && file->ExportsOrdinal1();
+}
+
 }  // namespace
 
 bool IsOption(const wchar_t* arg) {
@@ -65,8 +77,8 @@ bool IsOption(const wchar_t* arg) {
 }
 
 int RunCommandLine(std::span<const wchar_t* const> args) {
-  std::filesystem::path dll;
-  bool remove = false;
+  std::function<DWORD(const std::filesystem::path&)> change;
+  std::wstring description;
   for (const wchar_t* arg : args) {
     if (!IsOption(arg)) {
       continue;
@@ -76,17 +88,33 @@ int RunCommandLine(std::span<const wchar_t* const> args) {
     const std::wstring_view value = separator == std::wstring_view::npos
                                         ? std::wstring_view()
                                         : option.substr(separator + 1);
-    switch (option.empty() ? L'\0' : option.front()) {
-      case L'd':
-      case L'D':
-        dll = GetImportName(value);
+    switch (option.empty() ? L'\0' : ::towlower(option.front())) {
+      case L'a':
+        description = L"Adding Chrome++ Next to binary files.";
+        change = std::bind_front(AddChromePlus, GetSetdllDir());
         break;
+      case L'd': {
+        const std::filesystem::path dll = GetImportName(value);
+        if (dll.empty()) {
+          return PrintUsage();
+        }
+        if (!ExportsOrdinal1(dll)) {
+          PrintLine(L"Error: " + dll.native() +
+                    L" does not export function with ordinal #1.");
+          return 2;
+        }
+        description = L"Adding " + dll.native() + L" to binary files.";
+        change = [name = ToAnsi(dll.native())](
+                     const std::filesystem::path& program) {
+          return AddDll(program, name);
+        };
+        break;
+      }
       case L'r':
-      case L'R':
-        remove = true;
+        description = L"Removing extra DLLs from binary files.";
+        change = RemoveAddedDll;
         break;
       case L't':
-      case L'T':
         return value.empty() ? PrintUsage() : PrintArch(value);
       case L'?':
         return PrintUsage();
@@ -95,28 +123,17 @@ int RunCommandLine(std::span<const wchar_t* const> args) {
         return PrintUsage();
     }
   }
-  if (!remove && dll.empty()) {
+  if (!change) {
     return PrintUsage();
   }
 
-  if (remove) {
-    PrintLine(L"Removing extra DLLs from binary files.");
-  } else if (ExportsOrdinal1(dll)) {
-    PrintLine(L"Adding " + dll.native() + L" to binary files.");
-  } else {
-    PrintLine(L"Error: " + dll.native() +
-              L" does not export function with ordinal #1.");
-    return 2;
-  }
-
+  PrintLine(description);
   int exit_code = 0;
   for (const wchar_t* arg : args) {
     if (IsOption(arg)) {
       continue;
     }
-    const DWORD error =
-        remove ? RemoveAddedDlls(arg) : AddDll(arg, ToAnsi(dll.native()));
-    if (error == ERROR_SUCCESS) {
+    if (const DWORD error = change(arg); error == ERROR_SUCCESS) {
       PrintLine(L"  " + std::wstring(arg));
     } else {
       PrintLine(L"  " + std::wstring(arg) + L": failed with error " +

@@ -37,18 +37,6 @@ on:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: build_x86
-            arch: x86
-          - name: build_x64
-            arch: x64
-          - name: build_arm64
-            arch: arm64
-
-    name: ${{ matrix.name }}
     runs-on: windows-2025
     timeout-minutes: 20
     # A branch of this repository builds on push already.
@@ -87,27 +75,23 @@ jobs:
         uses: ./.github/actions/install-llvm
 
       - name: Build SetDll
-        env:
-          BUILD_ARCH: ${{ matrix.arch }}
-        run: .\build.cmd $env:BUILD_ARCH $env:BUILD_MODE "version=$env:VERSION"
+        run: .\build.cmd $env:BUILD_MODE "version=$env:VERSION"
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: setdll-${{ matrix.arch }}${{ env.BUILD_MODE == 'debug' && '-debug' || '' }}-${{ env.VERSION }}
-          path: out/${{ matrix.arch }}/${{ env.BUILD_MODE }}/*
+          name: setdll${{ env.BUILD_MODE == 'debug' && '-debug' || '' }}-${{ env.VERSION }}
+          path: out/${{ env.BUILD_MODE }}/*
 
       - name: Build Tests
-        env:
-          BUILD_ARCH: ${{ matrix.arch }}
-        run: .\build.cmd $env:BUILD_ARCH $env:BUILD_MODE test norun "version=$env:VERSION"
+        run: .\build.cmd $env:BUILD_MODE test norun "version=$env:VERSION"
 
       - name: Upload Tests
         uses: actions/upload-artifact@v7
         env:
-          TESTS: build/ninja-${{ matrix.arch }}/${{ env.BUILD_MODE == 'debug' && 'Debug' || 'MinSizeRel' }}
+          TESTS: build/ninja/${{ env.BUILD_MODE == 'debug' && 'Debug' || 'MinSizeRel' }}
         with:
-          name: tests-${{ matrix.arch }}
+          name: tests
           path: |
             ${{ env.TESTS }}/setdll_tests.exe
             ${{ env.TESTS }}/setdll.exe
@@ -119,14 +103,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: test_x86
-            arch: x86
-            runner: windows-2025
           - name: test_x64
-            arch: x64
             runner: windows-2025
           - name: test_arm64
-            arch: arm64
             runner: windows-11-arm
 
     name: ${{ matrix.name }}
@@ -137,7 +116,7 @@ jobs:
       - name: Download Tests
         uses: actions/download-artifact@v8
         with:
-          name: tests-${{ matrix.arch }}
+          name: tests
           path: ${{ runner.temp }}\tests
 
       - name: Test SetDll
