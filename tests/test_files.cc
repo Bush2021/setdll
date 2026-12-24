@@ -52,8 +52,12 @@ std::optional<DWORD> RunProgram(const fs::path& program) {
 }
 
 void ProgramTest::SetUp() {
+  // Not the last test's folder: Windows on ARM may still hold a program that
+  // just ran there, which keeps it from being deleted.
   dir_ = fs::temp_directory_path() /
          (L"setdll 测试 " + std::to_wstring(::GetCurrentProcessId()));
+  dir_ += std::string(".") +
+          testing::UnitTest::GetInstance()->current_test_info()->name();
   setdll_dir_ = dir_ / L"setdll";
   program_ = dir_ / L"browser" / L"hostname.exe";
   fs::create_directories(program_.parent_path());
