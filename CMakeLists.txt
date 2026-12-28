@@ -27,6 +27,11 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   )
 endif()
 
+# CMake picks ThinLTO, which leaves the program larger.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+  set(CMAKE_CXX_COMPILE_OPTIONS_IPO -flto=full)
+endif()
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -86,6 +91,8 @@ add_compile_options(
   $<$<COMPILE_LANGUAGE:C,CXX>:/W3>
   $<$<COMPILE_LANGUAGE:C,CXX>:/source-charset:utf-8>
   $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release,RelWithDebInfo,MinSizeRel>>:/EHs-c->
+  $<$<COMPILE_LANGUAGE:CXX>:/GR->
+  $<$<AND:$<COMPILE_LANG_AND_ID:CXX,Clang>,$<CONFIG:MinSizeRel>>:/clang:-Oz>
 )
 
 add_executable(setdll WIN32
