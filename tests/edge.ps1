@@ -76,6 +76,7 @@ try {
   if ((Get-FileHash $exe).Hash -ne $original) { throw 'msedge.exe differs from the original.' }
   'Edge runs with Chrome++ Next, and is as before without it.'
 } catch {
+  GetPages | Select-Object title, url | Format-List | Out-Host
   Get-Content (Join-Path $app Chrome++_Debug.log) -ErrorAction SilentlyContinue
   throw
 } finally {
