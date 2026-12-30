@@ -28,7 +28,8 @@ function GetEdge {
 }
 
 function GetPages {
-  try { Invoke-RestMethod "http://127.0.0.1:$port/json" | Where-Object type -eq page } catch { }
+  # In parentheses, or the list goes on as one object.
+  try { (Invoke-RestMethod "http://127.0.0.1:$port/json") | Where-Object type -eq page } catch { }
 }
 
 $dir = Join-Path ([IO.Path]::GetTempPath()) "edge 测试 $(Get-Random)"
