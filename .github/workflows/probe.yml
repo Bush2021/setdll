@@ -1,0 +1,28 @@
+name: Probe
+on: { push: { branches: [cloud/edge-probe] } }
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    name: ${{ matrix.n }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: as_is, a: 'x', b: 'x' }
+          - { n: no_local, a: "$env:LOCALAPPDATA = Join-Path $dir LocalAppData", b: '' }
+          - { n: plain_dir, a: '"edge 测试 $(Get-Random)"', b: '"edge"' }
+          - { n: other_place, a: '([IO.Path]::GetTempPath())', b: 'C:\' }
+    steps:
+      - uses: actions/checkout@v7
+      - env: { GH_TOKEN: '${{ github.token }}', A: '${{ matrix.a }}', B: '${{ matrix.b }}' }
+        run: |
+          gh release download --repo Bush2021/chrome_plus --pattern setdll.7z --dir $env:RUNNER_TEMP
+          7z x "$env:RUNNER_TEMP\setdll.7z" "-o$env:RUNNER_TEMP\release" | Out-Null
+          $s = (Get-Content tests\edge.ps1 -Raw).Replace($env:A, $env:B).Replace('AddSeconds(90)', 'AddSeconds(30)')
+          $s = $s.Replace("} catch {`n  GetPages", "} catch {`n  Add-Type -AssemblyName System.Windows.Forms, System.Drawing; `$b = [Windows.Forms.SystemInformation]::VirtualScreen; `$m = [Drawing.Bitmap]::new(`$b.Width, `$b.Height); [Drawing.Graphics]::FromImage(`$m).CopyFromScreen(0, 0, 0, 0, `$b.Size); `$m.Save(`"`$env:RUNNER_TEMP\shot.png`"); (Invoke-WebRequest http://127.0.0.1:9333/json).Content`n  GetPages")
+          Set-Content tests\edge.ps1 $s
+          tests\edge.ps1 -Setdll $env:RUNNER_TEMP\release -ChromePlus "$env:RUNNER_TEMP\release\x64\lz32.dll"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: '${{ matrix.n }}', path: '${{ runner.temp }}\shot.png' }
