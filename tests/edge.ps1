@@ -37,7 +37,7 @@ $data = Join-Path $dir Data
 $exe = Join-Path $app msedge.exe
 $port = 9333
 $arch = "$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)".ToLower()
-New-Item -ItemType Directory (Join-Path $app $arch) | Out-Null
+New-Item -ItemType Directory (Join-Path $app $arch), (Join-Path $dir LocalAppData) | Out-Null
 Copy-Item (Join-Path $Edge *) $app -Recurse
 Copy-Item (Join-Path $Setdll setdll.exe) $app
 Copy-Item $ChromePlus (Join-Path $app "$arch\lz32.dll")
