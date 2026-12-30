@@ -113,6 +113,9 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
       - name: Download Tests
         uses: actions/download-artifact@v8
         with:
@@ -121,6 +124,15 @@ jobs:
 
       - name: Test SetDll
         run: '& "$env:RUNNER_TEMP\tests\setdll_tests.exe"; exit $LASTEXITCODE'
+
+      - name: Test with Edge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo Bush2021/chrome_plus --pattern setdll.7z --dir $env:RUNNER_TEMP
+          7z x "$env:RUNNER_TEMP\setdll.7z" "-o$env:RUNNER_TEMP\release"
+          $arch = "$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)".ToLower()
+          tests\edge.ps1 -Setdll $env:RUNNER_TEMP\tests -ChromePlus "$env:RUNNER_TEMP\release\$arch\lz32.dll"
 
   create_pr:
     needs: [build, test]
